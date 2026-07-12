@@ -1,0 +1,76 @@
+-- DAX measures for the Deal Finder report.
+-- Model: dim_district (1) -> (*) fact tables on [district]; dim_date built
+-- in Power Query from fact_district_month[sale_month]. See model.md.
+
+Total Sales =
+SUM ( fact_district_year[n_sales] )
+
+Median Price =
+MEDIAN ( fact_district_month[median_price] )
+
+Median Price Latest Year =
+CALCULATE (
+    [Median Price],
+    fact_district_year[sale_year] = MAX ( fact_district_year[sale_year] )
+)
+
+Price YoY % =
+VAR CurrentYear = [Median Price Latest Year]
+VAR PriorYear =
+    CALCULATE (
+        [Median Price],
+        fact_district_year[sale_year] = MAX ( fact_district_year[sale_year] ) - 1
+    )
+RETURN
+    DIVIDE ( CurrentYear - PriorYear, PriorYear )
+
+Rolling 3M Median Price =
+AVERAGEX (
+    DATESINPERIOD ( dim_date[Date], MAX ( dim_date[Date] ), -3, MONTH ),
+    CALCULATE ( MEDIAN ( fact_district_month[median_price] ) )
+)
+
+Gross Yield % =
+AVERAGE ( district_scores[gross_yield_pct] )
+
+Deal Score =
+AVERAGE ( district_scores[deal_score] )
+
+Deal Rank =
+RANKX (
+    ALLSELECTED ( dim_district[district] ),
+    CALCULATE ( [Deal Score] ),
+    ,
+    DESC,
+    DENSE
+)
+
+Monthly Rent =
+AVERAGE ( district_scores[monthly_rent] )
+
+Annual Rent =
+[Monthly Rent] * 12
+
+New Build Premium % =
+VAR NewBuild = AVERAGE ( fact_new_build_premium[median_new_build] )
+VAR Established = AVERAGE ( fact_new_build_premium[median_established] )
+RETURN
+    DIVIDE ( NewBuild - Established, Established )
+
+Sales MoM % =
+VAR CurrentMonth = SUM ( fact_district_month[n_sales] )
+VAR PriorMonth =
+    CALCULATE (
+        SUM ( fact_district_month[n_sales] ),
+        DATEADD ( dim_date[Date], -1, MONTH )
+    )
+RETURN
+    DIVIDE ( CurrentMonth - PriorMonth, PriorMonth )
+
+-- Conditional-formatting helper: green when a district clears both the
+-- median yield and median growth of the current selection.
+Deal Flag =
+VAR MedYield = MEDIANX ( ALLSELECTED ( dim_district[district] ), [Gross Yield %] )
+VAR MedGrowth = MEDIANX ( ALLSELECTED ( dim_district[district] ), [Price YoY %] )
+RETURN
+    IF ( [Gross Yield %] >= MedYield && [Price YoY %] >= MedGrowth, 1, 0 )

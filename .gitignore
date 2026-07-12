@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+
+# Raw data is large and freely downloadable; see data/README.md
+data/raw/
+*.duckdb
+*.duckdb.wal
+
+# Local tooling
+.ipynb_checkpoints/
+.DS_Store
+Thumbs.db
